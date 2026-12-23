@@ -36,11 +36,13 @@ The first evidence to collect is
 The public model can be checked without adding its large connectivity files to this repository. After preparing the model's documented Brian2 environment, run
 
 ```sh
-python3 brain/validate_published_model.py --model-dir /path/to/Drosophila_brain_model --duration-ms 10
+python3 brain/validate_published_model.py --model-dir /path/to/Drosophila_brain_model --version 630 --biological --duration-ms 10
 ```
 
-The script loads the 783 connectivity materialization, performs a short active-versus-silenced trial and reports load size, spikes and elapsed time. This is a structural smoke test. It deliberately does not label neuron index `0` as sugar or bitter. That mapping must come from the model's published experiment before the game reports a biological comparison.
+The script loads the selected connectivity materialization, performs a short active-versus-silenced trial and reports load size, spikes and elapsed time. With `--biological`, it uses the sugar and bitter input groups from the model's example notebook and reports the MN9 output. The 630 example IDs belong to the paper's 630 materialization. Use the 783 mode only after updating the IDs for that public materialization.
 
 The local smoke test completed on December 23, 2026 with a 10 ms trial. It loaded 138,639 neurons and 15,091,983 synapses. The active trial took 2,874 ms and the silenced trial took 2,242 ms. Both emitted one recorded spike in this indexed-neuron check. These timings are useful engineering evidence, not a real-time performance claim for the full model.
+
+The paper's 630 materialization was also run with the sugar and bitter groups from its example notebook. In a 100 ms local trial, sugar-only input produced 7 MN9 spikes and sugar-plus-bitter input produced 0 MN9 spikes. The model recorded 1,117 total spikes for sugar-only and 1,306 for the mixed input. This is a short calibration result that supports using the MN9-like output as a candidate feeding signal. It still needs repeated trials, the exact intended duration and a latency budget before being connected as the game's biological claim.
 
 The repository's architecture decisions describe the service contract, fallback policy and experiment log.
