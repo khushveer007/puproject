@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY brain_service.py ./
+EXPOSE 8765
+CMD ["python", "brain_service.py", "--host", "0.0.0.0", "--port", "8765"]

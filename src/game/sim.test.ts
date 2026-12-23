@@ -122,6 +122,30 @@ test('the park fence and map edge block movement, including over a long frame', 
   assert.ok(sim.player.y > WORLD.h - 1 && sim.player.y < WORLD.h)
 })
 
+test('the food court service door can be opened and closed without changing the route graph', () => {
+  const sim = new Simulation()
+  sim.zombies.length = 0
+  Object.assign(sim.player, { x: 34.8, y: 55.7 })
+  const door = sim.nearbyDoor()
+  assert.ok(door)
+  assert.equal(sim.doors[door.id], false)
+  sim.update(1, { x: 0, y: -1, sprint: true })
+  assert.ok(sim.player.y > 55.0)
+  assert.ok(sim.interact())
+  assert.equal(sim.doors[door.id], true)
+  sim.update(.5, { x: 0, y: -1, sprint: false })
+  assert.ok(sim.player.y < 55.0)
+})
+
+test('adaptive room memory records the gate route used by a survivor', () => {
+  const sim = new Simulation(7, true)
+  sim.zombies.length = 0
+  Object.assign(sim.player, { x: 31.5, y: 80 })
+  sim.update(.5, { x: 0, y: -1, sprint: false })
+  assert.deepEqual(sim.learningSnapshot().routeCounts, { west: 1, east: 0 })
+  assert.equal(sim.learningSnapshot().lureInvestigations, 0)
+})
+
 test('seeded movement and decisions are independent of render frame rate', () => {
   function run(fps: number, seed: number) {
     const sim = new Simulation(seed)

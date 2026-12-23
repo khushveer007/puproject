@@ -1,10 +1,10 @@
 import {
   GATE_X, GATE_Y, GATE_WIDTH, GATE_SPACING, GATE_WING, GATE_LEAF, GATE_LEAF_Y,
-  WORLD, FOUNTAIN, EXIT, SPAWN, buildings, cars, fences, gateWingY, gateOpenings, barriers, type Point,
+  WORLD, FOUNTAIN, EXIT, SPAWN, DOORS, buildings, cars, fences, gateWingY, gateOpenings, barriers, type Point,
 } from '../game/map'
 import type { Simulation } from '../game/sim'
 import { drawSurvivor, drawZombie } from './actors'
-import { building, fence, lamp, supply } from './architecture'
+import { building, fence, lamp, serviceDoor, supply } from './architecture'
 import { gateTower, gateSign, gateLeaf, gateWing, gateGarden } from './entrance'
 import { drawCar, drawCone, drawBarrier } from './vehicles'
 import { drawBush, drawTree } from './trees'
@@ -271,6 +271,13 @@ export class WorldView {
       }})
     }
     this.facing=direction(p.dx,p.dy,this.facing)
+    for (const door of DOORS) {
+      const d=project({x:door.x+door.w/2,y:door.y+door.h/2})
+      const key=`door:${door.id}:${sim.doors[door.id]?'open':'closed'}`
+      let sprite=this.sprites.get(key)
+      if(!sprite) { sprite=paint(76,84,58,c=>serviceDoor(c,sim.doors[door.id])); this.sprites.set(key,sprite) }
+      layers.push({order:d.y,draw:()=>c.drawImage(sprite!.image,d.x-sprite!.left,d.y-sprite!.top)})
+    }
     shadow(c,center.x+2,center.y,11,4,.65)
     layers.push({order:center.y,draw:()=>{
       c.save();c.translate(center.x,center.y)

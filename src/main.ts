@@ -7,6 +7,7 @@ import { drawPortrait } from './art/actors'
 import { drawItem } from './art/items'
 import { radar } from './game/radar'
 import { GameAudio } from './game/audio'
+import { MultiplayerSession } from './net/client'
 
 const get = <E extends HTMLElement = HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
 const brush = (selector:string)=>get<HTMLCanvasElement>(selector).getContext('2d')!
@@ -40,6 +41,7 @@ class Campus extends Phaser.Scene {
   private noticeTime=0
   private lastHud=-1
   private chased=false
+  private network?: MultiplayerSession
 
   create() {
     this.world=new WorldView()
@@ -57,6 +59,19 @@ class Campus extends Phaser.Scene {
     this.world.draw(this.board.context,this.sim,0)
     this.hud()
     get('#loading').hidden=true
+    if (new URLSearchParams(location.search).get('multiplayer') === '1') void this.startMultiplayer()
+  }
+
+  private async startMultiplayer() {
+    this.network = new MultiplayerSession((status, message) => {
+      if (status === 'connecting') this.notice('Connecting to co-op room…')
+      if (status === 'connected') this.notice('Co-op room connected')
+      if (status === 'offline' && message) this.notice('Offline mode · ' + message)
+    })
+    await this.network.connect(state => {
+      this.network?.applyState(this.sim, state)
+      this.hud()
+    })
   }
 
   private bindInput() {
@@ -137,7 +152,16 @@ class Campus extends Phaser.Scene {
       return
     }
     if(action==='loot') {
+      const door=this.sim.nearbyDoor()
+      if (door) {
+        if (this.sim.interact()) {
+          this.network?.sendAction('door', undefined, door.id)
+          this.notice((this.sim.doors[door.id]?'Opened ':'Closed ')+door.label)
+        }
+        return
+      }
       if(this.sim.scavenge()) {
+        this.network?.sendAction('loot')
         audio.play('loot');this.notice('Supplies collected  ·  +1 each')
       } else this.notice('Move closer to a supply crate')
     }
@@ -145,6 +169,7 @@ class Campus extends Phaser.Scene {
     if(item) {
       const target=this.aim&&keyboard?this.world.toWorld(this.aim.x,this.aim.y):undefined
       if(this.sim.use(item,target)) {
+        this.network?.sendAction(item,target)
         this.started=true
         if(item==='flash')this.world.flashTime=.32
         audio.play(item)
@@ -219,7 +244,8 @@ class Campus extends Phaser.Scene {
     }
     if(this.started) {
       const sprint=!!down('ShiftLeft','ShiftRight')||this.sprinting
-      this.sim.update(dt,{x,y,sprint})
+      if(this.network?.connected) this.network.sendInput({x,y,sprint})
+      else this.sim.update(dt,{x,y,sprint})
       if(this.path.length && (x||y) && !p.dx && !p.dy && dt>=1/60) {
         this.path=pathTo(p,this.world.target!)
         if(!this.path.length)this.world.target=undefined

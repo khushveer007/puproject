@@ -10,24 +10,29 @@ The current game runs in one browser. Zombies can find paths around obstacles, r
 | --- | --- | --- | --- |
 | 1 | Offline map and zombie movement | Complete | Both routes pass the main gate and reach extraction. Tests send all 12 zombies through each opening without crossing blocked terrain. |
 | 2 | Single-player match loop | In progress | Players can scavenge, distract zombies, escape, lose and restart. See the [remaining solo tasks](#remaining-solo-tasks). |
-| 3 | Multiplayer room synchronization | Planned | Four browsers join a private Colyseus room. The server controls movement, zombies, pickups and the match outcome. Players can revive downed teammates. The team loses when everyone is down. |
-| 4 | Reduced lure-response circuit | Planned | Compare responses from the reduced Python/Brian2 circuit and the published model under the same inputs. Record CPU latency and decide whether to use live or precomputed responses. |
+| 3 | Multiplayer room synchronization | In progress | Four browser clients join a private Colyseus room. The server controls movement, zombies, supplies, inventory, doors, revive, brain events and match outcome. More multiplayer UI polish and disconnect/reconnect testing remain. |
+| 4 | Reduced lure-response circuit | In progress | The reduced Python circuit is live behind `POST /decide`, and a 10 ms published-model smoke test loads 138,639 neurons and 15,091,983 synapses. Biological input/output calibration and full response comparison remain. |
 | 5 | Brain-service integration | Planned | The room requests investigation decisions over HTTP, records inputs and responses, and keeps running when the service is slow or unavailable. |
-| 6 | Adaptive learning memory | Planned | Repeated route choices, obstacles and lure outcomes influence later decisions in the same room. Verify that a new match starts with cleared memory. |
-| 7 | Fixed versus adaptive evaluation | Planned | Repeat the same seeded route, obstacle and lure scenarios in both modes. Report interception and investigation rates, completion time, survival time and decision latency. |
-| 8 | Deployment and presentation | Planned | Confirm hosting, review attribution, run a four-player demo on the target setup and rehearse the experiment with a fallback for service failure. |
+| 6 | Adaptive learning memory | In progress | A room-local `Simulation` memory records west/east gate use and lure investigations. The Colyseus room also resets memory per room. More player-behavior signals remain. |
+| 7 | Fixed versus adaptive evaluation | In progress | `npm run experiment` repeats the same seeded routes in fixed and adaptive modes and emits JSON metrics. The evaluation still needs a larger playtest and a report. |
+| 8 | Deployment and presentation | In progress | Local four-player and service-backed demos run. Hosting, attribution review, public deployment and presentation rehearsal remain. |
 
 ## What works today
 
-- [Campus and routes](../src/game/map.ts) include the [three-tower entrance](../src/art/entrance.ts), two passable gates, five supply crates and paths around opposite sides of Watcher’s Park.
+- [Campus and routes](../src/game/map.ts) include the [three-tower entrance](../src/art/entrance.ts), two passable gates, five supply crates, a closable Watcher’s Park service gate and labels adapted from the [campus guide](campus-reference.md).
 - [Simulation](../src/game/sim.ts) covers movement, stamina, collisions, pursuit, distraction, damage and healing. The twelve zombies roam, investigate or chase.
+- [Brain service](brain-integration.md) exposes the reduced lure circuit with a deterministic fallback. The Colyseus room records brain source and latency in `data/experiments/` when enabled.
 - [Browser controls and match flow](../src/main.ts) cover keyboard, click and touch navigation, the [campus map](../src/game/radar.ts), inventory, pause, win, loss and restart. Solo defeat happens at zero health.
 
 ## Remaining solo tasks
 
-- [ ] Add an interactive door. Opening and closing it should update movement, sight lines and pathfinding for players and zombies. The main gate currently stays partly open.
+- [x] Add an interactive door. The Watcher’s Park service gate opens and closes with **E**, and its collision, sight lines and pathfinding update for players and zombies. The main gate remains partly open.
 - [ ] Play both routes and record run times, supply use and causes of defeat. Tune the encounters and route objectives toward the 10–15 minute match goal. The automated runs check reachability within 60 simulated seconds, so they cannot establish typical player session length.
 - [ ] Repeat both escape routes after those changes and check the controls on desktop and mobile.
+- [x] Connect a four-player room. Run `npm run server`, then open `/?multiplayer=1&server=http://localhost:2567` in four browser tabs.
+- [x] Add the reduced brain-service boundary and a deterministic fallback. Full published-model validation is still a gate before claiming biological-model integration.
+- [ ] Run and archive a larger fixed-versus-adaptive evaluation after tuning the match.
+- [x] Generate a seeded baseline. See [experiment-baseline.md](experiment-baseline.md). This is not a human playtest or a full brain-model comparison.
 
 ## How to verify progress
 

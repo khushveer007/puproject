@@ -1,4 +1,4 @@
-import { type Point, roads, BLOCKS, buildings, EXIT, EXIT_RADIUS, gateOpenings, PARK, ROUTES, SPAWN } from './map'
+import { type Point, roads, BLOCKS, buildings, EXIT, EXIT_RADIUS, gateOpenings, LANDMARKS, PARK, ROUTES, SPAWN } from './map'
 import type { Simulation } from './sim'
 import type { Brush } from '../art/paint'
 
@@ -42,6 +42,17 @@ export function radar(c:Brush, run:Simulation, large=false) {
       c.stroke()
     }
     c.setLineDash([])
+    const tones: Record<string,string> = { admin:'#e8d9a4', green:'#a9ee9d', sports:'#c9a3ff', hostel:'#8edaf2', food:'#ffc86a', hospital:'#6bd49a' }
+    for (const landmark of LANDMARKS) {
+      const x=dx(landmark.x,landmark.y), y=dy(landmark.x,landmark.y)
+      c.fillStyle='#101a17e8'
+      const textW=Math.min(w*.36, c.measureText(landmark.label).width+14)
+      c.fillRect(x-textW/2,y-12,textW,20)
+      c.fillStyle=tones[landmark.tone]
+      c.font='700 10px "Barlow Condensed"'
+      c.textAlign='center'
+      c.fillText(landmark.label,x,y+2,textW-6)
+    }
   }
   function dot({x,y}:Point,color:string,r:number,square=false) {
     c.save()
@@ -76,8 +87,8 @@ export function radar(c:Brush, run:Simulation, large=false) {
       c.fillStyle='#111b18eb';c.fillRect(left-textW/2,top-24,textW,34)
       c.fillStyle='#f4e8c8';c.fillText(s,left,top+1)
     }
-    label('ENTRY GATE',SPAWN.x,96);label('FOOD COURT',36,.3);label('WATCHER’S PARK',36,40)
-    label('A',10,44);label('B',62,39)
+    label('ENTRY GATE',SPAWN.x,96);label('F7 FOOD COURT',36,.3);label('WATCHER’S PARK',45,39)
+    label('ROUTE A',10,44);label('ROUTE B',62,39)
   }
   c.restore()
 }

@@ -5,17 +5,28 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "tsx server/index.ts",
+    "server:build": "tsc -p server/tsconfig.json --noEmit",
+    "experiment": "tsx experiments/run.ts",
+    "test:brain": "python3 -m unittest discover -s brain -v",
+    "test:all": "npm test && npm run test:brain && npm run server:build",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test src/game/*.test.ts"
   },
   "dependencies": {
+    "@colyseus/core": "^0.18.30",
+    "@colyseus/schema": "^5.0.53",
+    "@colyseus/sdk": "^0.18.10",
+    "@colyseus/ws-transport": "^0.18.5",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
+    "express": "^5.1.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

@@ -14,8 +14,28 @@ export const GATE_LEAF = 1.125
 export const GATE_LEAF_Y = GATE_Y + 0.625
 export const GATE_WING = 9
 export const gateWingY = (t: number) => GATE_Y + 3 * t * t
+export type Door = Rect & { id: string; label: string }
+export const DOORS: Door[] = [
+  { id: 'watchers-park', label: 'Watcher’s Park service gate', x: 34.25, y: 54.25, w: 3.5, h: .55 },
+]
 export const PARK = { x: 23, y: 26, w: 26, h: 29 }
 export const FOUNTAIN = { x: 31, y: 36, w: 10, h: 9 }
+export type CampusLandmark = { label: string; x: number; y: number; tone: 'admin' | 'green' | 'sports' | 'hostel' | 'food' | 'hospital' }
+/** Simplified positions adapted from the supplied Parul University guide map. */
+export const LANDMARKS: CampusLandmark[] = [
+  { label: 'ENTRY GATE', x: 36, y: 92, tone: 'admin' },
+  { label: 'C1 ADMIN / LIBRARY', x: 20, y: 53, tone: 'admin' },
+  { label: 'E2 SEVASHRAM HOSPITAL', x: 22, y: 66, tone: 'hospital' },
+  { label: 'G3 FOOTBALL GROUND', x: 25, y: 34, tone: 'sports' },
+  { label: 'WATCHER’S PARK', x: 45, y: 39, tone: 'green' },
+  { label: 'FOUNTAIN GARDEN', x: 49, y: 52, tone: 'green' },
+  { label: 'F7 FOOD COURT', x: 36, y: 9, tone: 'food' },
+  { label: 'H1–H4 HOSTELS', x: 58, y: 34, tone: 'hostel' },
+  { label: 'G11 INDOOR SPORTS', x: 57, y: 48, tone: 'sports' },
+  { label: 'A23 SUBHASH CHANDRA BOSE', x: 63, y: 57, tone: 'admin' },
+  { label: 'G7 MULTI-PURPOSE GROUND', x: 66, y: 68, tone: 'sports' },
+  { label: 'G5 CRICKET GROUND', x: 57, y: 88, tone: 'sports' },
+]
 export const ZOMBIES: Point[] = [
   { x: 28.3, y: 82.3 }, { x: 44.5, y: 83.5 }, { x: 38, y: 95 },
   { x: 34, y: 73 }, { x: 39, y: 61 }, { x: 21, y: 58 },
@@ -34,17 +54,17 @@ export const roads: Rect[] = [
   { x: 30, y: 6, w: 12, h: 16 },
 ]
 export const buildings: (Rect & { name: string; floors: number })[] = [
-  { x: 24, y: 0, w: 24, h: 6, name: 'FOOD COURT', floors: 1 },
-  { x: 2, y: 4, w: 15, h: 8, name: 'LIBRARY', floors: 2 },
-  { x: 54, y: 3, w: 14, h: 8, name: 'CANTEEN', floors: 1 },
-  { x: 1, y: 19, w: 9, h: 15, name: 'LAB 01', floors: 2 },
-  { x: 2, y: 40, w: 8, h: 18, name: 'ACADEMIC BLOCK', floors: 3 },
-  { x: 62, y: 23, w: 9, h: 15, name: 'HOSTEL', floors: 3 },
-  { x: 62, y: 43, w: 8, h: 18, name: 'AUDITORIUM', floors: 2 },
-  { x: 8, y: 69, w: 13, h: 6, name: 'ADMISSIONS', floors: 2 },
-  { x: 51, y: 69, w: 12, h: 6, name: 'VISITOR CENTRE', floors: 1 },
-  { x: 11, y: 87, w: 8, h: 10, name: 'SECURITY', floors: 1 },
-  { x: 50, y: 88, w: 12, h: 9, name: 'PARKING', floors: 1 },
+  { x: 24, y: 0, w: 24, h: 6, name: 'F7 FOOD COURT', floors: 1 },
+  { x: 2, y: 4, w: 15, h: 8, name: 'C1 CENTRAL LIBRARY', floors: 2 },
+  { x: 54, y: 3, w: 14, h: 8, name: 'F8 CANTEEN', floors: 1 },
+  { x: 1, y: 19, w: 9, h: 15, name: 'A1 ACADEMIC', floors: 2 },
+  { x: 2, y: 40, w: 8, h: 18, name: 'E2 HOSPITAL', floors: 3 },
+  { x: 62, y: 23, w: 9, h: 15, name: 'H1 HOSTELS', floors: 3 },
+  { x: 62, y: 43, w: 8, h: 18, name: 'G11 SPORTS', floors: 2 },
+  { x: 8, y: 69, w: 13, h: 6, name: 'C2 ADMISSIONS', floors: 2 },
+  { x: 51, y: 69, w: 12, h: 6, name: 'A23 ACADEMIC', floors: 1 },
+  { x: 11, y: 87, w: 8, h: 10, name: 'V1 SECURITY', floors: 1 },
+  { x: 50, y: 88, w: 12, h: 9, name: 'P4 BUS PARKING', floors: 1 },
 ]
 export const pillars = [-1, 0, 1].map(side =>
   footprint(GATE_X + side * GATE_SPACING, GATE_Y, false, GATE_WIDTH, GATE_DEPTH))
@@ -72,7 +92,7 @@ const rightEnd = GATE_X + wingEnd + 1
 export const fences: Rect[] = [
   { x: 0, y: gateWingY(1) - 0.2, w: leftEnd, h: 0.4 },
   { x: rightEnd, y: gateWingY(1) - 0.2, w: WORLD.w - rightEnd, h: 0.4 },
-  { x: 23, y: 26, w: 26, h: 0.4 }, { x: 23, y: 54.6, w: 26, h: 0.4 },
+  { x: 23, y: 26, w: 26, h: 0.4 }, { x: 23, y: 54.6, w: 11, h: 0.4 }, { x: 39, y: 54.6, w: 10, h: 0.4 },
   ...[23,48.6].flatMap(x => [26,44.5].map(y => ({ x, y, w: 0.4, h: 10.5 }))),
   { x: 26, y: 86, w: 0.4, h: 14 }, { x: 46, y: 86, w: 0.4, h: 14 },
 ]

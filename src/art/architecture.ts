@@ -102,3 +102,21 @@ export function supply(c:Brush,taken:boolean) {
   fill(c,'#ffe3a1',-5,-21,10,2)
   fill(c,'#dfb94e',-9,-13,5,4)
 }
+
+export function serviceDoor(c:Brush, open:boolean) {
+  if (open) {
+    fill(c,'#17262b',-23,-52,46,51)
+    fill(c,'#667d76',-19,-48,38,42)
+    fill(c,'#192a2f',-2,-49,3,43)
+    for (const x of [-15, 13]) fill(c,'#d6c4a8',x,-47,2,37)
+    return
+  }
+  fill(c,'#573e3b',-24,-53,48,52)
+  fill(c,'#23353a',-20,-49,40,44)
+  for (let x=-17;x<=17;x+=8) {
+    fill(c,'#617872',x,-47,3,39)
+    fill(c,'#a3ad91',x+1,-45,1,35)
+  }
+  fill(c,'#1a292d',-23,-52,46,3)
+  fill(c,'#d4bb8d',-3,-31,6,7)
+}

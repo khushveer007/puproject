@@ -1,0 +1,22 @@
+services:
+  afterfall:
+    build: .
+    ports:
+      - "2567:2567"
+    environment:
+      PORT: 2567
+      BRAIN_SERVICE_URL: http://brain:8765
+      EXPERIMENT_LOG_DIR: /var/log/afterfall
+    volumes:
+      - experiment_logs:/var/log/afterfall
+    depends_on:
+      - brain
+  brain:
+    build:
+      context: .
+      dockerfile: Dockerfile.brain
+    expose:
+      - "8765"
+
+volumes:
+  experiment_logs:
