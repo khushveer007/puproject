@@ -15,7 +15,7 @@ The current game runs in one browser. Zombies can find paths around obstacles, r
 | 5 | Brain-service integration | Planned | The room requests investigation decisions over HTTP, records inputs and responses, and keeps running when the service is slow or unavailable. |
 | 6 | Adaptive learning memory | In progress | A room-local `Simulation` memory records west/east gate use and lure investigations. The Colyseus room also resets memory per room. More player-behavior signals remain. |
 | 7 | Fixed versus adaptive evaluation | In progress | `npm run experiment` repeats the same seeded routes in fixed and adaptive modes and emits JSON metrics. The evaluation still needs a larger playtest and a report. |
-| 8 | Deployment and presentation | In progress | Local four-player and service-backed demos run. Hosting, attribution review, public deployment and presentation rehearsal remain. |
+| 8 | Deployment and presentation | In progress | Local four-player and service-backed demos run, and `npm run rehearse` checks four clients, 12 zombies, five supplies and brain latency. Hosting, attribution review, public deployment and presentation rehearsal remain. |
 
 ## What works today
 

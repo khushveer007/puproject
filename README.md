@@ -53,6 +53,8 @@ Open `/?multiplayer=1&server=http://localhost:2567` in up to four browser tabs. 
 
 For a production-style local container, use `docker compose up --build`. Docker is an optional deployment path. The normal offline browser build does not require Docker, Colyseus or Python.
 
+Run the room rehearsal after starting the server with `npm run rehearse`. It joins four demo clients, checks the expected room entities and sends one movement and lure event.
+
 ## Project documents
 
 - [Roadmap and current progress](docs/roadmap.md)

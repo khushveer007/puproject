@@ -8,6 +8,7 @@
     "server": "tsx server/index.ts",
     "server:build": "tsc -p server/tsconfig.json --noEmit",
     "experiment": "tsx experiments/run.ts",
+    "rehearse": "tsx scripts/rehearse.mts",
     "test:brain": "python3 -m unittest discover -s brain -v",
     "test:all": "npm test && npm run test:brain && npm run server:build",
     "build": "tsc --noEmit && vite build",
