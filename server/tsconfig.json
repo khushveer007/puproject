@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["**/*.ts", "../src/net/**/*.ts", "../src/game/map.ts", "../src/game/sim.ts"]
+  "include": ["**/*.ts", "../src/net/state.ts", "../src/game/map.ts", "../src/game/sim.ts"]
 }

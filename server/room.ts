@@ -1,180 +1,152 @@
 import { Room, type Client } from '@colyseus/core'
 import { ArraySchema, MapSchema } from '@colyseus/schema'
-import { DOORS, EXIT, EXIT_RADIUS, SPAWN, SUPPLIES, ZOMBIES, type Point } from '../src/game/map'
-import { canStand, canWalk, pathTo } from '../src/game/sim'
-import { MatchState, PlayerState, SupplyState, ZombieState } from '../src/net/state'
+import { SPAWN, type Point } from '../src/game/map'
+import { Simulation, survivor, idle, type Action, type Survivor } from '../src/game/sim'
+import { type Mode } from '../src/game/mission'
+import { MatchState, PlayerState, SupplyState, ZombieState, LureState } from '../src/net/state'
 import { requestBrain } from './brain'
 import { ExperimentLog } from './experiment'
 
-type Input = { x: number; y: number; sprint: boolean }
-type Player = PlayerState & { input: Input; lastAction: number }
+type Options={name?:string;seed?:number;mode?:Mode;privateRoom?:boolean;adaptive?:boolean}
+const spawn=(slot:number)=>({x:SPAWN.x+(slot%2?1:-1),y:SPAWN.y+Math.floor(slot/2)*1.6})
+function finite(n:unknown){return typeof n==='number'&&Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0}
+function nickname(value:unknown,slot:number){
+  const name=typeof value==='string'?value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,18):''
+  return name||'Player '+(slot+1)
+}
+const body=(p:{x:number;y:number;dx:number;dy:number})=>({x:p.x,y:p.y,dx:p.dx,dy:p.dy})
 
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-const safeName = (value: unknown, fallback: string) => String(value ?? fallback).replace(/[^a-z0-9 _-]/gi, '').trim().slice(0, 18) || fallback
+/** The room owns the same simulation as solo. Clients send intent only. */
+export class AfterfallRoom extends Room<{state:MatchState}> {
+  maxClients=4
+  patchRate=50
+  private sim!:Simulation
+  private started=false
+  private log!:ExperimentLog
+  private inputAt=new Map<string,number>()
+  private actedAt=new Map<string,number>()
+  private readonly pending=new Set<Promise<void>>()
 
-export class AfterfallRoom extends Room<{ state: MatchState }> {
-  maxClients = 4
-  patchRate = 50
-  private readonly roomInputs = new Map<string, Input>()
-  private readonly brainMemory = new Map<string, number>()
-  private readonly zombiePaths = new Map<string, Point[]>()
-  private log!: ExperimentLog
-  private elapsed = 0
-  private matchSeed = 1
-
-  override onCreate(options: { seed?: number } = {}) {
-    this.log = new ExperimentLog(this.roomId)
-    this.matchSeed = Number.isFinite(options.seed) ? Math.max(0, Math.floor(options.seed!)) : 1
+  override async onCreate(options:Options={}){
+    if(options.privateRoom)await this.setPrivate(true)
+    this.log=new ExperimentLog(this.roomId)
+    const mode=options.mode==='campus'||options.mode==='tour'?options.mode:'escape'
     this.setState(new MatchState({
-      phase: 'playing', time: 0, seed: this.matchSeed, winner: '', lastBrainSource: 'none', brainLatencyMs: 0,
-      players: new MapSchema<PlayerState>(),
-      zombies: new ArraySchema<ZombieState>(),
-      supplies: new ArraySchema<SupplyState>(),
-      doors: new MapSchema<boolean>(),
+      seed:Number.isSafeInteger(options.seed)?options.seed!>>>0:1,mode,adaptive:options.adaptive!==false,
+      phase:'playing',time:0,winner:'',stage:0,held:0,armed:false,lastBrainSource:'none',brainLatencyMs:0,
+      host:'',round:0,players:new MapSchema(),zombies:new ArraySchema<InstanceType<typeof ZombieState>>(),supplies:new ArraySchema<InstanceType<typeof SupplyState>>(),
+      lures:new ArraySchema<InstanceType<typeof LureState>>(),doors:new MapSchema<boolean>(),
     }))
-    ZOMBIES.forEach((point, index) => this.state.zombies.push(new ZombieState({ id: `z${index}`, x: point.x, y: point.y, state: 'roam', hp: 100 })))
-    SUPPLIES.forEach((point, index) => this.state.supplies.push(new SupplyState({ id: `s${index}`, x: point.x, y: point.y, taken: false })))
-    DOORS.forEach(door => this.state.doors.set(door.id, false))
-    this.setSimulationInterval((delta) => this.tick(delta / 1000), 50)
-    this.onMessage('input', (client, value: Partial<Input>) => {
-      const input = this.roomInputs.get(client.sessionId)
-      if (!input) return
-      input.x = clamp(Number(value.x) || 0, -1, 1)
-      input.y = clamp(Number(value.y) || 0, -1, 1)
-      input.sprint = Boolean(value.sprint)
+    this.startRound()
+    this.setSimulationInterval(delta=>this.tick(delta/1000),50)
+    this.onMessage('input',(client,v)=>{
+      const p=this.sim.players.get(client.sessionId)
+      if(!p||!v||p.downed||!p.connected||this.sim.result!=='playing')return
+      p.input={x:finite(v.x),y:finite(v.y),sprint:v.sprint===true}
+      if(p.input.x||p.input.y)this.started=true
+      this.inputAt.set(p.id,Date.now())
     })
-    this.onMessage('action', (client, value: { type?: string; target?: Point; targetId?: string }) => {
-      void this.action(client, value)
+    this.onMessage('action',(client,v)=>{
+      const p=this.sim.players.get(client.sessionId)
+      if(!p||!v||typeof v.type!=='string'||Date.now()-(this.actedAt.get(p.id)??0)<100)return
+      const target:Point|undefined=v.target&&Number.isFinite(v.target.x)&&Number.isFinite(v.target.y)?{x:v.target.x,y:v.target.y}:undefined
+      const targetId=typeof v.targetId==='string'?v.targetId:undefined
+      if(!this.sim.act(p,v.type as Action,target,targetId))return
+      this.started=true;this.actedAt.set(p.id,Date.now())
+      this.record(v.type,{id:p.id,x:p.x,y:p.y,target,targetId})
+      this.sync()
+    })
+    this.onMessage('restart',client=>{
+      if(this.state.host!==client.sessionId||this.sim.result==='playing')return
+      this.startRound()
     })
   }
-
-  override onJoin(client: Client, options: { name?: string } = {}) {
-    const slot = this.state.players.size
-    const point = { x: SPAWN.x + (slot % 2 ? 2 : -2), y: SPAWN.y + Math.floor(slot / 2) * 2 }
-    const player = new PlayerState({ id: client.sessionId, name: safeName(options.name, `Survivor ${slot + 1}`), x: point.x, y: point.y, hp: 100, stamina: 100, downed: false, lures: 3, flashes: 2, medkits: 1 }) as Player
-    player.input = { x: 0, y: 0, sprint: false }
-    player.lastAction = 0
-    this.state.players.set(client.sessionId, player)
-    this.roomInputs.set(client.sessionId, player.input)
-    this.record('join', { id: client.sessionId, name: player.name })
+  private startRound(){
+    const s=this.state
+    s.round++;s.lastBrainSource='none';s.brainLatencyMs=0
+    const sim=this.sim=new Simulation(s.seed,s.adaptive,s.mode as Mode)
+    sim.players.clear()
+    for(const old of s.players.values()){
+      const p=survivor(old.id,old.name,old.slot,spawn(old.slot))
+      p.connected=old.connected;sim.players.set(p.id,p)
+    }
+    this.started=false;this.inputAt.clear();this.actedAt.clear()
+    s.lures.clear();s.zombies.clear();s.supplies.clear()
+    sim.zombies.forEach((z,i)=>s.zombies.push(new ZombieState({...body(z),id:'z'+i,state:z.state,stun:0})))
+    sim.supplies.forEach(p=>s.supplies.push(new SupplyState({...p})))
+    sim.onEvent=(type,info)=>this.record(type,info)
+    sim.onDecision=(input,apply)=>{
+      const task=requestBrain({roomId:this.roomId,...input}).then(response=>{
+        if(this.sim!==sim||sim.result!=='playing')return
+        apply(response)
+        s.lastBrainSource=response.source;s.brainLatencyMs=response.latencyMs
+        this.record('brain',{input,...response})
+      })
+      this.pending.add(task);void task.finally(()=>this.pending.delete(task))
+    }
+    this.record('start',{mode:s.mode,adaptive:s.adaptive});this.sync()
   }
-
-  override onLeave(client: Client) {
-    this.roomInputs.delete(client.sessionId)
-    this.state.players.delete(client.sessionId)
-    this.record('leave', { id: client.sessionId })
+  override onJoin(client:Client,options:Options={}){
+    const id=client.sessionId,used=[...this.sim.players.values()].map(p=>p.slot)
+    const slot=[0,1,2,3].find(n=>!used.includes(n))!
+    const p=survivor(id,nickname(options.name,slot),slot,spawn(slot))
+    if(!this.state.host)this.state.host=id
+    this.sim.players.set(id,p)
+    this.state.players.set(id,new PlayerState({id,name:p.name,slot,...body(p),connected:true,downed:false,hp:100,stamina:100,lures:3,flashes:2,medkits:1}))
+    this.record('join',{id,slot});this.sync()
   }
-
-  override async onDispose() {
+  override onDrop(client:Client){
+    const p=this.sim.players.get(client.sessionId)
+    if(!p)return
+    p.connected=false;p.input=idle();p.dx=p.dy=0
+    this.record('drop',{id:p.id});this.sync()
+    this.allowReconnection(client,20).catch(()=>{})
+  }
+  override onReconnect(client:Client){
+    const p=this.sim.players.get(client.sessionId)
+    if(!p)return
+    p.connected=true;p.input=idle()
+    this.record('reconnect',{id:p.id});this.sync()
+  }
+  override onLeave(client:Client){
+    const id=client.sessionId
+    this.sim.players.delete(id);this.state.players.delete(id);this.actedAt.delete(id);this.inputAt.delete(id)
+    if(this.state.host===id)this.state.host=this.sim.players.keys().next().value??''
+    this.record('leave',{id})
+  }
+  override async onDispose(){
+    await Promise.allSettled(this.pending)
+    this.record('end',{result:this.sim.result,elapsed:this.sim.time,memory:this.sim.learningSnapshot()})
     await this.log.flush()
   }
-
-  private record(type: string, payload: Record<string, unknown>) {
-    this.log.record({ roomId: this.roomId, at: Date.now(), seed: this.matchSeed, type, payload })
+  private record(type:string,payload:Record<string,unknown>){
+    this.log.record({roomId:this.roomId,at:Date.now(),seed:this.state.seed,type,payload:{...payload,round:this.state.round,t:this.sim.time}})
   }
-
-  private async action(client: Client, value: { type?: string; target?: Point; targetId?: string }) {
-    const player = this.state.players.get(client.sessionId) as Player | undefined
-    if (!player || this.state.phase !== 'playing' || Date.now() - player.lastAction < 140) return
-    player.lastAction = Date.now()
-    const type = value.type
-    if (type === 'loot') {
-      const supply = this.state.supplies.find(item => !item.taken && distance(item, player) <= 2.2)
-      if (supply) {
-        supply.taken = true; player.lures++; player.flashes++; player.medkits++
-        this.record('loot', { playerId: client.sessionId, supplyId: supply.id })
-      }
-      return
-    }
-    if (type === 'revive' && value.targetId) {
-      const target = this.state.players.get(value.targetId)
-      if (target && target.downed && distance(player, target) <= 2.2) {
-        target.hp = 35; target.downed = false
-        this.record('revive', { playerId: client.sessionId, targetId: value.targetId })
-      }
-      return
-    }
-    if (type === 'door' && value.targetId && this.state.doors.has(value.targetId)) {
-      const door = DOORS.find(item => item.id === value.targetId)
-      if (door && distance(player, { x: door.x + door.w / 2, y: door.y + door.h / 2 }) <= 2.4) {
-        this.state.doors.set(value.targetId, !this.state.doors.get(value.targetId))
-        this.record('door', { playerId: client.sessionId, doorId: value.targetId, open: this.state.doors.get(value.targetId) })
-      }
-      return
-    }
-    if (type !== 'lure' && type !== 'flash' && type !== 'medkit') return
-    const stockKey = type === 'lure' ? 'lures' : type === 'flash' ? 'flashes' : 'medkits'
-    if (player[stockKey] <= 0 || (type === 'medkit' && player.hp >= 100)) return
-    player[stockKey]--
-    this.record(type, { playerId: client.sessionId, target: value.target ?? null })
-    if (type === 'medkit') player.hp = Math.min(100, player.hp + 55)
-    if (type === 'flash') for (const zombie of this.state.zombies) if (distance(zombie, player) <= 5) zombie.state = 'stunned'
-    if (type === 'lure') {
-      const target = value.target && canStand(value.target) ? value.target : { x: player.x + 6, y: player.y }
-      const key = `${Math.round(target.x)}:${Math.round(target.y)}`
-      const repeated = (this.brainMemory.get(key) ?? 0) + 1
-      this.brainMemory.set(key, repeated)
-      const decision = await requestBrain({ roomId: this.roomId, event: 'lure', intensity: 1, repeated, seed: this.matchSeed })
-      this.state.lastBrainSource = decision.source
-      this.state.brainLatencyMs = decision.latencyMs
-      if (decision.investigate) {
-        for (const zombie of this.state.zombies) {
-          zombie.state = 'investigate'
-          this.zombiePaths.set(zombie.id, pathTo(zombie, target))
-        }
-      }
-      this.record('brain', { source: decision.source, latencyMs: decision.latencyMs, investigate: decision.investigate, priority: decision.priority })
+  private tick(dt:number){
+    if(!this.started||this.sim.result!=='playing'||!this.clients.length)return
+    for(const p of this.sim.players.values())if(Date.now()-(this.inputAt.get(p.id)??0)>550)p.input=idle()
+    this.sim.update(Math.max(0,Math.min(dt,.2)))
+    this.sync()
+    if(this.state.phase!=='playing'){
+      this.record(this.state.phase,{winner:this.state.winner,memory:this.sim.learningSnapshot()})
     }
   }
-
-  private tick(dt: number) {
-    if (this.state.phase !== 'playing') return
-    this.elapsed += Math.min(.2, Math.max(0, dt))
-    this.state.time = this.elapsed
-    const players = [...this.state.players.values()] as Player[]
-    for (const player of players) this.movePlayer(player, dt)
-    for (const zombie of this.state.zombies) this.moveZombie(zombie, players, dt)
-    const alive = players.filter(player => !player.downed)
-    const winner = alive.find(player => distance(player, EXIT) <= EXIT_RADIUS)
-    if (winner) { this.state.phase = 'won'; this.state.winner = winner.id; this.record('won', { playerId: winner.id }); return }
-    if (players.length > 0 && alive.length === 0) { this.state.phase = 'lost'; this.record('lost', {}) }
+  private syncPlayer(p:Survivor){
+    const current=this.state.players.get(p.id)!
+    Object.assign(current,body(p),{connected:p.connected,hp:p.hp,stamina:p.stamina,downed:p.downed,
+      lures:p.stock.lure,flashes:p.stock.flash,medkits:p.stock.medkit})
   }
-
-  private movePlayer(player: Player, dt: number) {
-    if (player.downed) return
-    const input = player.input
-    const length = Math.hypot(input.x, input.y)
-    if (!length) return
-    const speed = (input.sprint ? 5.4 : 3.2) / Math.max(1, length)
-    const next = { x: player.x + input.x * speed * dt, y: player.y + input.y * speed * dt }
-    if (canWalk(player, { x: next.x, y: player.y })) player.x = next.x
-    if (canWalk(player, { x: player.x, y: next.y })) player.y = next.y
-    player.stamina = input.sprint ? Math.max(0, player.stamina - 22 * dt) : Math.min(100, player.stamina + 16 * dt)
-  }
-
-  private moveZombie(zombie: ZombieState, players: Player[], dt: number) {
-    if (zombie.state === 'stunned') { zombie.state = 'roam'; return }
-    const targets = players.filter(player => !player.downed)
-    const target = targets.sort((a, b) => distance(zombie, a) - distance(zombie, b))[0]
-    if (!target) return
-    const path = this.zombiePaths.get(zombie.id) ?? []
-    if (distance(zombie, target) <= 10) { zombie.state = 'chase'; this.zombiePaths.set(zombie.id, pathTo(zombie, target)) }
-    else if (!path.length || zombie.state === 'roam') this.zombiePaths.set(zombie.id, pathTo(zombie, { x: zombie.x + .5, y: zombie.y + .5 }))
-    const currentPath = this.zombiePaths.get(zombie.id) ?? []
-    const next = currentPath[0] ?? target
-    if (distance(zombie, next) < .35) currentPath.shift()
-    const dx = next.x - zombie.x, dy = next.y - zombie.y, length = Math.hypot(dx, dy)
-    if (length) {
-      const speed = zombie.state === 'chase' ? 2.35 : .8
-      const step = Math.min(length, speed * dt)
-      const candidate = { x: zombie.x + dx / length * step, y: zombie.y + dy / length * step }
-      if (canWalk(zombie, { x: candidate.x, y: zombie.y })) zombie.x = candidate.x
-      if (canWalk(zombie, { x: zombie.x, y: candidate.y })) zombie.y = candidate.y
-    }
-    if (distance(zombie, target) < .85 && target.hp > 0) {
-      target.hp = Math.max(0, target.hp - 20 * dt)
-      if (target.hp <= 0) target.downed = true
-    }
+  private sync(){
+    const {sim,state:s}=this
+    s.phase=sim.result;s.winner=sim.winner;s.time=sim.time;s.stage=sim.stage;s.held=sim.held;s.armed=sim.armed
+    for(const p of sim.players.values())this.syncPlayer(p)
+    sim.zombies.forEach((z,i)=>Object.assign(s.zombies[i],body(z),{state:z.state,stun:z.stun}))
+    sim.supplies.forEach((crate,i)=>{s.supplies[i].taken=crate.taken})
+    for(const [id,open] of Object.entries(sim.doors))s.doors.set(id,open)
+    while(s.lures.length>sim.lures.length)s.lures.pop()
+    sim.lures.forEach(({x,y,life,priority},i)=>{
+      if(!s.lures[i])s.lures.push(new LureState({x,y,life,priority}))
+      else Object.assign(s.lures[i],{x,y,life,priority})
+    })
   }
 }

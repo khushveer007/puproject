@@ -1,7 +1,8 @@
 /** Coordinates are metres on the ground plane, shared by art and collision. */
 export type Point = { x: number; y: number }
 export type Rect = Point & { w: number; h: number }
-export const WORLD = { w: 72, h: 100 }
+import { WORLD, buildings, avenues, borders, pools, grounds, address } from './campus'
+export { WORLD, buildings } from './campus'
 export const SPAWN = { x: 36, y: 86 }
 export const EXIT = { x: 36, y: 11 }
 export const EXIT_RADIUS = 3.2
@@ -20,22 +21,6 @@ export const DOORS: Door[] = [
 ]
 export const PARK = { x: 23, y: 26, w: 26, h: 29 }
 export const FOUNTAIN = { x: 31, y: 36, w: 10, h: 9 }
-export type CampusLandmark = { label: string; x: number; y: number; tone: 'admin' | 'green' | 'sports' | 'hostel' | 'food' | 'hospital' }
-/** Simplified positions adapted from the supplied Parul University guide map. */
-export const LANDMARKS: CampusLandmark[] = [
-  { label: 'ENTRY GATE', x: 36, y: 92, tone: 'admin' },
-  { label: 'C1 ADMIN / LIBRARY', x: 20, y: 53, tone: 'admin' },
-  { label: 'E2 SEVASHRAM HOSPITAL', x: 22, y: 66, tone: 'hospital' },
-  { label: 'G3 FOOTBALL GROUND', x: 25, y: 34, tone: 'sports' },
-  { label: 'WATCHER’S PARK', x: 45, y: 39, tone: 'green' },
-  { label: 'FOUNTAIN GARDEN', x: 49, y: 52, tone: 'green' },
-  { label: 'F7 FOOD COURT', x: 36, y: 9, tone: 'food' },
-  { label: 'H1–H4 HOSTELS', x: 58, y: 34, tone: 'hostel' },
-  { label: 'G11 INDOOR SPORTS', x: 57, y: 48, tone: 'sports' },
-  { label: 'A23 SUBHASH CHANDRA BOSE', x: 63, y: 57, tone: 'admin' },
-  { label: 'G7 MULTI-PURPOSE GROUND', x: 66, y: 68, tone: 'sports' },
-  { label: 'G5 CRICKET GROUND', x: 57, y: 88, tone: 'sports' },
-]
 export const ZOMBIES: Point[] = [
   { x: 28.3, y: 82.3 }, { x: 44.5, y: 83.5 }, { x: 38, y: 95 },
   { x: 34, y: 73 }, { x: 39, y: 61 }, { x: 21, y: 58 },
@@ -47,24 +32,18 @@ export const SUPPLIES: Point[] = [
   { x: 51, y: 34 }, { x: 29, y: 22 },
 ]
 
+export const campusSupplies:Point[] = [
+  ...SUPPLIES, ...['G3','G11','A16','A18','E2','A25','H25','H33','A22','G7','A12','G5','F8','A19','H31','A9','FG','E5','A23','A11','G1','A21','F4','P4','T'].map(code=>{
+    const {x,y}=address(code)
+    return {x:x-2.8,y}
+  }),
+]
 export const roads: Rect[] = [
   { x: 30, y: 56, w: 12, h: 44 },
   { x: 13, y: 56, w: 46, h: 9 }, { x: 13, y: 16, w: 46, h: 9 },
   { x: 13, y: 16, w: 9, h: 49 }, { x: 50, y: 16, w: 9, h: 49 },
   { x: 30, y: 6, w: 12, h: 16 },
-]
-export const buildings: (Rect & { name: string; floors: number })[] = [
-  { x: 24, y: 0, w: 24, h: 6, name: 'F7 FOOD COURT', floors: 1 },
-  { x: 2, y: 4, w: 15, h: 8, name: 'C1 CENTRAL LIBRARY', floors: 2 },
-  { x: 54, y: 3, w: 14, h: 8, name: 'F8 CANTEEN', floors: 1 },
-  { x: 1, y: 19, w: 9, h: 15, name: 'A1 ACADEMIC', floors: 2 },
-  { x: 2, y: 40, w: 8, h: 18, name: 'E2 HOSPITAL', floors: 3 },
-  { x: 62, y: 23, w: 9, h: 15, name: 'H1 HOSTELS', floors: 3 },
-  { x: 62, y: 43, w: 8, h: 18, name: 'G11 SPORTS', floors: 2 },
-  { x: 8, y: 69, w: 13, h: 6, name: 'C2 ADMISSIONS', floors: 2 },
-  { x: 51, y: 69, w: 12, h: 6, name: 'A23 ACADEMIC', floors: 1 },
-  { x: 11, y: 87, w: 8, h: 10, name: 'V1 SECURITY', floors: 1 },
-  { x: 50, y: 88, w: 12, h: 9, name: 'P4 BUS PARKING', floors: 1 },
+  ...avenues,
 ]
 export const pillars = [-1, 0, 1].map(side =>
   footprint(GATE_X + side * GATE_SPACING, GATE_Y, false, GATE_WIDTH, GATE_DEPTH))
@@ -90,15 +69,23 @@ const wings = [-1, 1].flatMap(side => [
 const leftEnd = GATE_X - wingEnd - 1
 const rightEnd = GATE_X + wingEnd + 1
 export const fences: Rect[] = [
-  { x: 0, y: gateWingY(1) - 0.2, w: leftEnd, h: 0.4 },
-  { x: rightEnd, y: gateWingY(1) - 0.2, w: WORLD.w - rightEnd, h: 0.4 },
-  { x: 23, y: 26, w: 26, h: 0.4 }, { x: 23, y: 54.6, w: 11, h: 0.4 }, { x: 39, y: 54.6, w: 10, h: 0.4 },
+  { x: WORLD.x, y: gateWingY(1) - 0.2, w: leftEnd - WORLD.x, h: 0.4 },
+  { x: rightEnd, y: gateWingY(1) - 0.2, w: WORLD.x + WORLD.w - rightEnd, h: 0.4 },
+  { x: 23, y: 26, w: 26, h: 0.4 }, { x: 23, y: 54.6, w: 11, h: 0.4 }, { x: 37.75, y: 54.6, w: 11.25, h: 0.4 },
   ...[23,48.6].flatMap(x => [26,44.5].map(y => ({ x, y, w: 0.4, h: 10.5 }))),
   { x: 26, y: 86, w: 0.4, h: 14 }, { x: 46, y: 86, w: 0.4, h: 14 },
 ]
-export const cars = [
+type Car = readonly [number, number, 'police' | 'sedan' | 'jeep' | 'taxi', boolean?]
+const parked: Car[] = grounds.filter(g=>g.surface==='parking' && !['P2','P3','P4'].includes(g.code)).flatMap(g=>{
+  const across=g.h>g.w, n=Math.floor((across?g.h:g.w)/4)
+  return Array.from({length:n},(_,i):Car=>[g.x+(across?3:i*4+2),g.y+(across?i*4+2:3),i%3===0?'jeep':'sedan',across]).filter((_,i)=>i%4!==1)
+})
+export const cars: Car[] = [
+  ...parked, [-75,62,'sedan',true], [-41,29,'taxi'], [-39,-97,'police'], [15,-47,'jeep'],
+  [76.8,36,'sedan'], [53,-117,'taxi'], [54,-205,'jeep'],[121,29,'police'],[124,-151,'sedan'],
+  [-102,-123,'jeep'], [-7,109,'taxi',true], [34,128,'jeep'], [67,-63,'sedan',true],
   [32.4, 93.2, 'police'], [42.2, 83.9, 'sedan'], [32.2, 69, 'jeep'],
-  [38.2, 56.8, 'taxi', true], [23.8, 63.1, 'sedan', true], [19.8, 47.4, 'police'],
+  [40.1, 57.4, 'taxi', true], [23.8, 63.1, 'sedan', true], [19.8, 47.4, 'police'],
   [15, 30, 'taxi'], [19.8, 24.5, 'jeep'], [29, 17.9, 'jeep', true],
   [52, 48.8, 'sedan'], [54.5, 42, 'jeep', true], [57, 27, 'taxi'],
   [43, 22.9, 'police', true], [32, 11.4, 'sedan'],
@@ -113,8 +100,10 @@ function footprint(x: number, y: number, across: boolean, width: number, length:
   const [w,h] = across ? [length,width] : [width,length]
   return {x:x-w/2, y:y-h/2, w,h}
 }
+export const buses=Array.from({length:6},(_,i)=>({x:-29+i*6.3,y:-130}))
 export const BLOCKS: Rect[] = [
-  ...buildings, ...fences, ...pillars, ...leaves, ...wings, planter, FOUNTAIN,
+  ...buildings, ...borders, ...pools, ...fences, ...pillars, ...leaves, ...wings, planter, FOUNTAIN,
+  ...buses.map(({x,y})=>footprint(x,y,false,2.2,8.4)),
   ...cars.map(([x,y,,flip]) => footprint(x,y,!!flip,2.04,4.48)),
   ...barriers.map(([x,y,flip]) => footprint(x,y,flip,0.55,2.48)),
 ]

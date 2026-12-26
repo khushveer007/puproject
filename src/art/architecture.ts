@@ -1,4 +1,4 @@
-import { type Brush, box, face, fill, lettering, line, oval, plane, rng } from './paint'
+import { type Brush, box, face, fill, line, oval, plane } from './paint'
 
 export function fence(c:Brush,span:number,flip:boolean,end:boolean) {
   c.save()
@@ -20,51 +20,6 @@ export function fence(c:Brush,span:number,flip:boolean,end:boolean) {
     box(c,x,x/2-39,10,10,3,'#fff3bb','#ffcb82','#ac7550')
   }
   c.restore()
-}
-
-export function building(c:Brush,w:number,d:number,floors:number,label:string) {
-  const h=floors*47+12
-  box(c,0,0,w,d,h,'#b7ad88','#d9a46a','#855844')
-  const random=rng(w+d*2)
-  for(const sign of [1,-1] as const) {
-    const len=sign===1?w:d
-    face(c,sign===1?-d:w-d,sign===1?d/2:(w+d)/2,sign,()=>{
-      fill(c,'#392d275e',0,-h,len,5)
-      fill(c,'#614234',0,-5,len,6)
-      for (let j=0;j<floors;j++) {
-        const y=-j*47-39
-        fill(c,sign===1?'#ffde98':'#a97859',0,y-7,len,3)
-        for(let i=7;i<len-21;i+=28) {
-          fill(c,'#482d23',i-1,y-1,21,29)
-          fill(c,sign===1?'#344642':'#19252b',i,y,19,27)
-          fill(c,sign===1?'#54706a':'#394542',i+1,y+3,17,12)
-          for(let j=0;j<2;j++) fill(c,random()>.85?'#f1bb70':'#213132',i+2+8*j,y+13,7,11)
-          fill(c,'#1e272c',i+9,y,2,26)
-          fill(c,sign===1?'#ecbe80':'#946445',i-2,y+27,24,3)
-          fill(c,'#4c3d2e',i-2,y+30,24,1)
-        }
-      }
-      const x=Math.floor(len/2)
-      fill(c,'#573626',x-22,-39,44,40)
-      fill(c,'#242e2d',x-19,-35,38,36)
-      fill(c,'#46575a',x-17,-34,34,23)
-      fill(c,'#1c2827',x-1,-36,2,37)
-      fill(c,'#ddd3a1',x-4,-20,1,7)
-      fill(c,'#ddd3a1',x+3,-20,1,7)
-      const plaque=Math.min(len-10,Math.max(90,label.length*9))
-      fill(c,'#372e25',x-plaque/2-1,-55,plaque+2,20)
-      fill(c,label==='FOOD COURT'?'#853a2e':'#2c5046',x-plaque/2,-54,plaque,17)
-      lettering(c,label,x,-46,plaque-7,14,'#ffefbd')
-    })
-  }
-  box(c,0,-h,w,d,5,'#eacc96','#fac47b','#bd8556')
-  plane(c,'#77533c',0,-h+2,w-14,d-14)
-  plane(c,'#aa9475',0,-h+6,w-18,d-18)
-  for(let i=0;i<Math.min(w,d)-34;i+=40) {
-    box(c,i-10,-h+28+i/2,26,16,13,'#dbcc99','#bba271','#725744')
-    oval(c,'#454538',i-6,-h+24+i/2,9,5)
-    oval(c,'#797665',i-6,-h+24+i/2,6,3)
-  }
 }
 
 export function lamp(c:Brush,flip:boolean) {
@@ -103,20 +58,14 @@ export function supply(c:Brush,taken:boolean) {
   fill(c,'#dfb94e',-9,-13,5,4)
 }
 
-export function serviceDoor(c:Brush, open:boolean) {
-  if (open) {
-    fill(c,'#17262b',-23,-52,46,51)
-    fill(c,'#667d76',-19,-48,38,42)
-    fill(c,'#192a2f',-2,-49,3,43)
-    for (const x of [-15, 13]) fill(c,'#d6c4a8',x,-47,2,37)
-    return
+export function serviceDoor(c:Brush,open:boolean){
+  for(const side of [-1,1]){
+    c.save()
+    c.translate(28*side,14*side)
+    c.transform(open?0.25:-side,open?-0.6:-side*.5,0,1,0,0)
+    for(const v of [-30,-8])fill(c,'#2a3537',0,v,29,3)
+    for(let i=1;i<28;i+=4){fill(c,'#1b2226',i,-32,2,26);fill(c,'#687976',i,-32,1,25)}
+    if(!open)fill(c,'#f3bd50',24,-20,4,6)
+    c.restore()
   }
-  fill(c,'#573e3b',-24,-53,48,52)
-  fill(c,'#23353a',-20,-49,40,44)
-  for (let x=-17;x<=17;x+=8) {
-    fill(c,'#617872',x,-47,3,39)
-    fill(c,'#a3ad91',x+1,-45,1,35)
-  }
-  fill(c,'#1a292d',-23,-52,46,3)
-  fill(c,'#d4bb8d',-3,-31,6,7)
 }

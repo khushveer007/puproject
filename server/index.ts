@@ -10,15 +10,11 @@ const server = new Server({
   transport: new WebSocketTransport(),
   express: app => {
     app.get('/health', (_request, response) => response.json({ ok: true, service: 'afterfall-room-server' }))
-    app.use((request, _response, next) => {
-      if (request.path.startsWith('/matchmake')) return next()
-      return next()
-    })
     // The same process serves the production Vite build and the Colyseus API.
     // Development still uses `npm run dev` for Vite's fast refresh.
     app.use(express.static(staticRoot))
   },
 })
-server.define('afterfall', AfterfallRoom)
+server.define('afterfall', AfterfallRoom).filterBy(['mode','adaptive'])
 await server.listen(port)
 console.log(`Afterfall multiplayer server listening on ws://localhost:${port}`)

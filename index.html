@@ -21,6 +21,10 @@
     <symbol id="keyboard" viewBox="0 0 24 24"><path d="M1 5h22v14H1zM4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="map" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></symbol>
+    <symbol id="wide" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M4 4l6 6m10-6-6 6M4 20l6-6m10 6-6-6"/></symbol>
+    <symbol id="team" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 6 0 0 1 14 0v3M15 4a3 3 0 1 1 0 6m2 3a6 6 0 0 1 5 6v2"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 8-2 6-6 2 2-6Z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="replay" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.5 8.5 0 1 1 2 9"/></symbol>
   </svg>
   <main id="game" aria-label="Afterfall, a Parul University campus survival game">
@@ -34,14 +38,19 @@
           <div class="stat energy"><svg><use href="#bolt"/></svg><div class="bar"><i id="stamina-bar"></i></div><b id="stamina">100</b></div>
         </div>
       </section>
-      <button id="mission" data-command="map" class="panel" aria-label="Reach the Food Court. Open campus map">
-        <svg><use href="#objective"/></svg><span><small>Objective</small><strong>Reach the Food Court</strong></span><b id="distance">75 m</b>
+      <button id="mission" data-command="map" class="panel" aria-label="Current objective. Open campus map">
+        <svg><use href="#objective"/></svg><span><small id="phase">Rescue · 01 / 14</small><strong id="destination">Central Library</strong><span id="progress" hidden><i></i></span></span><b id="distance"></b>
       </button>
       <div id="tools">
+        <button class="panel tool" data-command="modes" id="modes" title="Play modes" aria-label="Play modes"><svg><use href="#compass"/></svg><span>Modes</span></button>
+        <button class="panel tool" data-command="team" id="squad" title="Four-player co-op" aria-label="Four-player co-op"><svg><use href="#team"/></svg><span>Co-op</span></button>
         <div id="clock" class="panel"><svg><use href="#sun"/></svg><time>07:00</time><span>Day 1</span></div>
         <button class="panel icon-button" id="volume" data-command="sound" title="Mute sound (V)" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
         <button class="panel icon-button" data-command="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
       </div>
+      <section id="party" hidden aria-label="Team status"></section>
+      <p class="panel" id="downed" hidden>Downed · Wait for a teammate</p>
+      <button id="wide-view" data-command="zoom" class="panel tool" aria-label="Wide view (Z)" aria-pressed="false" title="Wide view (Z)"><svg><use href="#wide"/></svg><span>Wide view</span></button>
       <button id="radar" data-command="map" class="panel" aria-label="Open campus map" title="Campus map (M)">
         <canvas id="minimap" width="320" height="240"></canvas>
         <span class="brackets"></span>
@@ -52,7 +61,7 @@
         <button class="item panel" data-command="flash" aria-label="Stun nearby zombies (2)"><kbd>2</kbd><canvas width="32" height="32"></canvas><b>2</b><span class="tip">Flashbang</span></button>
         <button class="item panel" data-command="medkit" aria-label="Use medkit (3)"><kbd>3</kbd><canvas width="32" height="32"></canvas><b>1</b><span class="tip">Medkit</span></button>
       </section>
-      <div id="context"><div id="notice" role="status" hidden></div><button id="loot" class="panel" data-command="loot" hidden><kbd>E</kbd> Scavenge</button></div>
+      <div id="context"><div id="notice" role="status" hidden></div><button id="loot" class="panel" data-command="loot" hidden><kbd>E</kbd> <span>Scavenge</span></button></div>
       <button id="help" class="panel" data-command="help"><svg><use href="#keyboard"/></svg>Controls</button>
       <button id="run" data-command="run" class="panel" aria-pressed="false">Sprint</button>
     </div>
@@ -65,25 +74,63 @@
             <p><span>Move</span><kbd>W A S D</kbd><em>or</em><kbd>↑ ← ↓ →</kbd></p>
             <p><span>Walk to a spot</span><kbd>Click or tap</kbd></p>
             <p><span>Sprint</span><kbd>Shift</kbd></p>
-            <p><span>Scavenge nearby crate</span><kbd>E</kbd></p>
+            <p><span>Interact or revive</span><kbd>E</kbd></p>
             <p><span>Throw noise lure</span><kbd>1</kbd></p>
             <p><span>Stun nearby zombies</span><kbd>2</kbd></p>
             <p><span>Use medkit</span><kbd>3</kbd></p>
+            <p><span>Wide view</span><kbd>Z</kbd></p>
             <p><span>Campus map</span><kbd>M</kbd></p>
             <p><span>Pause or resume</span><kbd>Esc</kbd></p>
           </div>
-          <p class="explain">Aim a lure with your cursor and press 1, or tap the radio to throw it ahead. Follow either road past Watcher’s Park to the green extraction zone.</p>
+          <p class="explain">Aim a lure with your cursor and press 1, or tap the radio to throw it ahead. Use the map to follow a route. At a gold beacon, interact and stay in the marked circle. A downed teammate can be revived from beside them.</p>
         </div>
         <div id="map-view" hidden>
-          <canvas width="800" height="720" id="atlas"></canvas>
-          <div class="key"><span>Survivor</span><span>Zombie</span><span>Supplies</span><span>Extraction</span></div>
+          <div class="atlas-body">
+            <section class="chart">
+              <canvas width="1280" height="1100" id="atlas" aria-label="Campus map. Select a building or use the directory to plan a route."></canvas>
+              <div class="key"><span>You</span><span>Zombie</span><span>Supplies</span><span>Destination</span></div>
+            </section>
+            <section class="directory">
+              <div id="next-stop"><small id="map-tag">Current objective</small><strong id="map-name"></strong><p id="map-detail"></p></div>
+              <div class="map-actions"><button id="route" class="primary">Walk there</button><button id="jump" hidden>Jump there</button><button id="clear-pin">Clear</button></div>
+              <label class="lookup"><svg><use href="#search"/></svg><input autocomplete="off" type="search" id="search-campus" placeholder="Find a building or code" aria-label="Search the campus"/></label>
+              <div id="places" role="group" aria-label="Campus directory"></div>
+            </section>
+          </div>
+        </div>
+        <div id="modes-view" hidden>
+          <div class="mode-list">
+            <button data-mode="campus"><small>01 &nbsp; / &nbsp; Full mission</small><strong>Campus rescue</strong><span>Secure 14 outdoor beacons and extract at Greenzee. Aim for 10–15 minutes.</span></button>
+            <button data-mode="escape"><small>02 &nbsp; / &nbsp; Sprint</small><strong>Quick escape</strong><span>Choose either gate lane. Get past the swarm to the food court.</span></button>
+            <button data-mode="tour"><small>03 &nbsp; / &nbsp; Explore</small><strong>Campus tour</strong><span>Visit every exterior without zombies. Find a building on the map and walk or jump there.</span></button>
+          </div>
+          <label class="adaptive"><input type="checkbox" id="adaptive" checked/> Adaptive swarm</label>
+          <p class="explain" id="mode-note">Choosing a mode starts a fresh solo run.</p>
+        </div>
+        <div id="team-view" hidden>
+          <form id="join-form">
+            <p class="explain" id="team-intro"></p>
+            <label>Display name<input id="player-name" maxlength="18" autocomplete="off" placeholder="Survivor"/></label>
+            <button type="button" class="primary" data-command="create-room">Create private room</button>
+            <div class="or">or join a friend</div>
+            <div class="join-row"><input id="join-code" aria-label="Room code" placeholder="Room code" autocomplete="off" autocapitalize="none" maxlength="40" required/><button type="submit">Join</button></div>
+          </form>
+          <div id="joined" hidden>
+            <small>Share this room code</small><strong id="room-code"></strong>
+            <button data-command="invite">Copy invite link</button>
+            <div id="team-list"></div>
+            <p class="explain">Move together or split up. Stand next to a downed teammate and interact to revive them. The room keeps playing while menus are open.</p>
+            <button data-command="leave">Leave room</button>
+          </div>
+          <p id="connection" role="status"></p>
         </div>
         <div id="outcome" hidden><p class="explain"></p><div class="results"><div><small>Time</small><strong></strong></div><div><small>Crates</small><strong></strong></div><div><small>Health</small><strong></strong></div></div></div>
-        <div id="pause-view" hidden><p class="explain">Get through Watcher’s Park and reach the food court alive.</p></div>
+        <div id="pause-view" hidden><p class="explain">Secure the outdoor beacons and escape through Greenzee.</p></div>
         <div class="actions">
           <button id="go" data-command="close" class="primary"><svg><use href="#play"/></svg>Resume</button>
           <button id="show-map" data-command="map"><svg><use href="#map"/></svg>Campus map</button>
           <button id="show-help" data-command="help"><svg><use href="#keyboard"/></svg>Controls</button>
+          <button data-command="modes" id="change-mode"><svg><use href="#compass"/></svg>Play modes</button>
           <button id="reset" data-command="reset"><svg><use href="#replay"/></svg>Restart run</button>
         </div>
       </div>

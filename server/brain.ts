@@ -1,3 +1,4 @@
+import { policy } from '../src/game/learning'
 import { performance } from 'node:perf_hooks'
 
 export type BrainInput = {
@@ -33,7 +34,7 @@ export async function requestBrain(input: BrainInput): Promise<BrainDecision> {
       })
       if (!response.ok) throw new Error(`brain service ${response.status}`)
       const value = await response.json() as Partial<BrainDecision>
-      if (typeof value.investigate !== 'boolean' || typeof value.priority !== 'number') throw new Error('invalid brain response')
+      if (typeof value.investigate !== 'boolean' || typeof value.priority !== 'number' || !Number.isFinite(value.priority)) throw new Error('invalid brain response')
       return {
         investigate: value.investigate,
         priority: Math.max(0, Math.min(1, value.priority)),
@@ -44,11 +45,7 @@ export async function requestBrain(input: BrainInput): Promise<BrainDecision> {
       // Continue to the deterministic fallback below.
     }
   }
-  const score = Math.sin((input.seed + input.repeated * 17) * 0.0001) * .12 + input.intensity * .72 + Math.min(input.repeated, 4) * .04
   return {
-    investigate: score >= .42,
-    priority: Math.max(0, Math.min(1, score)),
-    source: 'fallback',
-    latencyMs: Math.round((performance.now() - started) * 100) / 100,
+    ...policy(input), source: 'fallback', latencyMs: Math.round((performance.now()-started)*100)/100,
   }
 }

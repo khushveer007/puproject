@@ -1,10 +1,11 @@
 import {
-  EXIT, EXIT_RADIUS, FOUNTAIN, GATE_LEAF_Y, GATE_SPACING, GATE_WIDTH, GATE_WING, GATE_X, GATE_Y,
-  WORLD, gateWingY, roads, type Rect,
+  FOUNTAIN, GATE_LEAF_Y, GATE_SPACING, GATE_WIDTH, GATE_WING, GATE_X, GATE_Y,
+  gateWingY, roads, type Rect,
 } from '../game/map'
 import { type Brush, canvas, fill, line, oval, project, rng } from './paint'
 
-export const OFFSET_X=16*WORLD.h+480, OFFSET_Y=320
+import { borders, buildings, grounds } from '../game/campus'
+import { recreation } from './grounds'
 
 function ground(c:Brush,color:string|CanvasPattern,x:number,y:number,w:number,h:number) {
   c.fillStyle=color
@@ -44,12 +45,11 @@ function material(c:Brush,base:number[],contrast:number,seed:number) {
 function roadSurface(c:Brush,road:Rect,paint:CanvasPattern) {
   const {x,y,w,h}=road
   ground(c,paint,x,y,w,h)
+  if(Math.min(w,h)<4)return
   if(w>h) {
-    for(let u=24;u<50;u+=4) ground(c,'#e5d7a2aa',u,y+h/2,2,.11)
-  } else {
-    for(let v=y;v<y+h;v+=4) {
-      if(v>25 && v<55 || v>=66 && (v<77||v>86)) ground(c,'#efe4b79e',x+w/2,v,.12,2)
-    }
+    for(let u=x+2;u<x+w-2;u+=4) ground(c,'#e5d7a2aa',u,y+h/2,2,.11)
+  }else{
+    for(let v=y+1;v<y+h-2;v+=4)if(x!==30||v<77||v>86)ground(c,'#efe4b79e',x+w/2,v,.12,2)
   }
 }
 
@@ -110,17 +110,47 @@ function forecourt(c:Brush,rock:CanvasPattern) {
   c.restore()
 }
 
-export function makeGround() {
-  const c=canvas((WORLD.w+WORLD.h)*16+960,(WORLD.w+WORLD.h)*8+640)
-  const random=rng(3284)
-  c.translate(OFFSET_X,OFFSET_Y)
-  const grass=material(c,[116,129,67],36,19)
-  const rock=material(c,[160,148,123],16,7)
-  const asphalt=material(c,[96,98,92],19,3)
-  c.fillStyle=grass
-  c.fillRect(-OFFSET_X,-OFFSET_Y,c.canvas.width,c.canvas.height)
-  for(let i=0; i<44500; i++) {
-    const x=Math.floor(random()*c.canvas.width)-OFFSET_X,y=Math.floor(random()*c.canvas.height)-OFFSET_Y
+const tileSize=512
+export type InTile = (r:Rect,pad?:number)=>boolean
+export class Terrain {
+  private tiles=new Map<string,HTMLCanvasElement>()
+  private grass:CanvasPattern
+  private rock:CanvasPattern
+  private asphalt:CanvasPattern
+  constructor(private shadows:(c:Brush,x:number,y:number,size:number)=>void){
+    const c=canvas(1,1)
+    this.grass=material(c,[116,129,67],36,19)
+    this.rock=material(c,[160,148,123],16,7)
+    this.asphalt=material(c,[96,98,92],19,3)
+  }
+  draw(c:Brush,left:number,top:number){
+    const size=tileSize
+    for(let y=Math.floor(top/size)*size;y<top+c.canvas.height;y+=size){
+      for(let x=Math.floor(left/size)*size;x<left+c.canvas.width;x+=size){
+        const id=x+','+y
+        let tile=this.tiles.get(id)
+        if(!tile){
+          const ctx=canvas(size,size);tile=ctx.canvas
+          ctx.translate(-x,-y)
+          this.paint(ctx,x,y);this.shadows(ctx,x,y,size)
+        }else this.tiles.delete(id)
+        this.tiles.set(id,tile)
+        c.drawImage(tile,x-left,y-top)
+      }
+    }
+    while(this.tiles.size>Math.max(26,(1+Math.ceil(c.canvas.width/size))*(1+Math.ceil(c.canvas.height/size)))){
+      const key=this.tiles.keys().next().value!
+      this.tiles.get(key)!.width=0;this.tiles.delete(key)
+    }
+  }
+  private paint(c:Brush,left:number,top:number){
+  const {grass,rock,asphalt}=this
+  const inTile:InTile=({x,y,w,h},pad=0)=>16*(x-y-h)-pad<left+tileSize&&16*(x-y+w)+pad>=left&&8*(x+y+w+h)+pad>=top&&8*(x+y)-pad<top+tileSize
+  const local=roads.filter(r=>inTile(r,80))
+  const random=rng(3284+left*151+top)
+  c.fillStyle=grass;c.fillRect(left,top,tileSize,tileSize)
+  for(let i=0;i<1650;i++){
+    const x=left+Math.floor(random()*tileSize),y=top+Math.floor(random()*tileSize)
     const j=random()
     if(j<.14) oval(c,j<.07?'#e6c57630':'#4f643934',x,y,3+random()*16,2+random()*5)
     else {
@@ -129,9 +159,15 @@ export function makeGround() {
       fill(c,j>.92?'#f7ce64':'#989f42',x+3,y-2,1,2)
     }
   }
+  for(const r of borders)if(inTile(r))ground(c,'#142f2890',r.x,r.y,r.w,r.h)
+  for(const b of buildings)if(inTile(b,80)){
+    ground(c,rock,b.x-.8,b.y-.8,b.w+1.6,b.h+3.6)
+    ground(c,'#5742388a',b.x-.1,b.y-.1,b.w+.2,b.h+.3)
+    for(let i=0;i<b.w;i++)ground(c,'#51422d61',b.x+i,b.y+b.h,.055,2.8)
+  }
   // Walkways are continuous across every junction.
-  for (const {x,y,w,h} of roads) ground(c,rock,x-2,y-2,w+4,h+4)
-  for(const {x,y,w,h} of roads) {
+  for (const {x,y,w,h} of local) ground(c,rock,x-2,y-2,w+4,h+4)
+  for(const {x,y,w,h} of local) {
     for(let i=0;i<=w+4;i++) {
       ground(c,'#65584e72',x-2+i,y-2,.06,h+4)
       ground(c,'#f4d89d66',x-1.94+i,y-2,.05,h+4)
@@ -143,7 +179,7 @@ export function makeGround() {
     for(let i=0;i<h;i++) for(const u of [x-.32,x+w+.08])
       ground(c,i%2?'#393a30':'#d9af53',u,y+i,.23,1)
   }
-  for(const road of roads) roadSurface(c,road,asphalt)
+  for(const road of local) roadSurface(c,road,asphalt)
   for(const x of [30.5,41.45]) ground(c,'#d9d6b7ab',x,65,.1,35)
   for(const x of [13.5,21.45,50.5,58.45]) ground(c,'#c9c7aa96',x,25,.09,31)
   for(const y of [25.5,53]) for(const x of [13.6,50.6]) {
@@ -151,35 +187,27 @@ export function makeGround() {
   }
   // The center lane divides at the gate.
   for(const x of [35.82,36.12]) ground(c,'#d1aa55',x,81.5,.1,18.5)
-  forecourt(c,rock)
-  for(let i=0;i<600;i++) {
-    const r=roads[i%roads.length]
-    let {x,y}=project({x:r.x+random()*r.w,y:r.y+random()*r.h})
-    if(i%2) {
-      oval(c,'#34373327',x,y,2+random()*11,1+random()*5)
-      for(let j=0;j<4;j++) fill(c,'#c0af8366',x+random()*18-9,y+random()*7-3,1+random()*2,1)
-    } else {
-      for(let j=0;j<5;j++) {
-        const u=x+Math.floor(random()*15-5),v=y+Math.floor(random()*7-2)
-        line(c,'#b1ad9652',x,y+1,u,v+1)
-        line(c,'#272e307d',x,y,u,v)
-        x=u;y=v
-      }
+  if(inTile({x:14,y:76,w:44,h:8},24))forecourt(c,rock)
+  for(const g of grounds)if(inTile(g,15))recreation(c,g)
+  for(const r of local){
+    const rand=rng(r.x*333+r.y*733+11)
+    for(let i=0;i<r.w*r.h*1.45;i++) {
+      const {x,y}=project({x:r.x+rand()*r.w,y:r.y+rand()*r.h})
+      const value=rand()
+      if(value<.06){
+        oval(c,'#34373327',x,y,2+rand()*11,1+rand()*5)
+        const u=x+Math.floor(rand()*14-7),v=y+Math.floor(rand()*11-5)
+        line(c,'#b1ad9652',x,y+1,u,v+1);line(c,'#272e307d',x,y,u,v)
+      }else if(value>.96){
+        fill(c,'#26252190',x,y,5,3);fill(c,value>.98?'#cdcab0':'#927049',x+1,y-1,4,3)
+      }else fill(c,value<.5?'#35343091':'#c49442ad',x,y,1+rand()*2,1)
     }
-  }
-  for(let i=0;i<3700;i++) {
-    const r=roads[i%roads.length]
-    const {x,y}=project({x:r.x+random()*r.w,y:r.y+random()*r.h})
-    const j=random()
-    if(j>.94) {
-      fill(c,'#26252190',x,y,5,3)
-      fill(c,j>.96?'#cdcab0':'#927049',x+1,y-1,4,3)
-      fill(c,'#7a7a64',x+1,y,2,1)
-    } else fill(c,j<.25?'#35343091':'#c49442ad',x,y,1+random()*2,1)
   }
   // Dry rust-red stains and scattered debris at the abandoned checkpoint.
   for(const [u,v] of [[32.9,85.6],[38.8,89.5],[35,76],[31.8,91],[41.6,85],[37,63],[23,62],[54,41],[17,35],[41,22],[35,13]]) {
     const {x,y}=project({x:u,y:v})
+    if(x<left-50||x>left+tileSize+50||y<top-45||y>top+tileSize+45)continue
+    const random=rng(u*10+v*151)
     for(let i=0;i<66;i++) {
       const dx=(random()-.5)*48,dy=(random()-.5)*24
       const r=random()*Math.max(1,7-Math.hypot(dx,dy*2)/2)
@@ -188,13 +216,5 @@ export function makeGround() {
   }
   for(const y of [40,41]) ground(c,rock,23,y,26,1)
   ground(c,rock,FOUNTAIN.x-1,FOUNTAIN.y-1,FOUNTAIN.w+2,FOUNTAIN.h+2)
-  const ex=project(EXIT)
-  oval(c,'#7aec9438',ex.x,ex.y,EXIT_RADIUS*22.62,EXIT_RADIUS*11.31)
-  c.beginPath()
-  c.ellipse(ex.x,ex.y,EXIT_RADIUS*22.62,EXIT_RADIUS*11.31,0,0,Math.PI*2)
-  c.setLineDash([7,3]);c.lineWidth=2;c.strokeStyle='#a5f0ad';c.stroke();c.setLineDash([])
-  // Delineate the walkable perimeter against the unplayable green belt.
-  for(const x of [0,WORLD.w-.18]) ground(c,'#3c482f',x,0,.18,WORLD.h)
-  for(const y of [0,WORLD.h-.18]) ground(c,'#3c482f',0,y,WORLD.w,.18)
-  return c
+  }
 }

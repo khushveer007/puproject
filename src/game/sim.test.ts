@@ -82,7 +82,7 @@ for (const [index, route] of ROUTES.entries()) {
         assert.ok(p.x > lane.x && p.x < lane.x + lane.w)
         crossed = true
       }
-      assert.ok(canStand(p) && sim.zombies.every(canStand))
+      assert.ok(canStand(p) && sim.zombies.every(z=>canStand(z)))
     }
     assert.ok(crossed)
     assert.equal(sim.result, 'won')
@@ -117,9 +117,10 @@ test('the park fence and map edge block movement, including over a long frame', 
   sim.update(14, { x: 0, y: -1, sprint: true })
   assert.ok(sim.player.y > 55 && sim.player.y < 56)
   assert.ok(canStand(sim.player))
-  Object.assign(sim.player, SPAWN)
+  const edge = WORLD.y + WORLD.h
+  Object.assign(sim.player, { x: 36, y: edge - 5 })
   sim.update(8, { x: 0, y: 1, sprint: true })
-  assert.ok(sim.player.y > WORLD.h - 1 && sim.player.y < WORLD.h)
+  assert.ok(sim.player.y > edge - 1 && sim.player.y < edge)
 })
 
 test('the food court service door can be opened and closed without changing the route graph', () => {

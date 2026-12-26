@@ -161,7 +161,14 @@ function leg(c: Canvas, colors: Palette, view: number, side: number, swing: numb
   stamp(c, colors, shoeX - 2 - (width === 2 && side < 0 ? 1 : 0), shoeY, boot, width === 2 && side < 0)
 }
 
-function arm(c: Canvas, view: number, side: number, swing: number, bob: number) {
+const jackets = [
+  ['#183944','#1e6771','#2e92a1','#57c7d5','#99e0ea','#d5faff'],
+  ['#412c54','#624681','#895bbb','#b085ea','#d0b5ff','#eee6ff'],
+  ['#254530','#3f743f','#639a4d','#89c764','#b8eb89','#efffd1'],
+  ['#67312c','#a44232','#da5841','#fe7f5d','#ffb387','#ffe1b8'],
+].map(([p,q,r,y,w,z]):Palette=>({...hero,p,q,r,y,w,z}))
+
+function arm(c: Canvas, colors:Palette, view: number, side: number, swing: number, bob: number) {
   const nearSide = view < 0 ? 1 : -1
   const shoulder = (view === 0 ? 1 : 5) * side
   const reach = (2 - Math.abs(view)) * swing * 2.6
@@ -171,12 +178,13 @@ function arm(c: Canvas, view: number, side: number, swing: number, bob: number) 
     const t = i / length
     const x = shoulder + Math.round(t * (reach + side) - (view === 0 ? Math.sin(t * Math.PI) : 0))
     const y = -23 + bob + i + (nearSide === side && Math.abs(view) === 1 ? 1 : 0)
-    ink(c, hero, x - 2, y, sleeve[Math.round(t * (sleeve.length - 1))], side > 0)
+    ink(c, colors, x - 2, y, sleeve[Math.round(t * (sleeve.length - 1))], side > 0)
   }
 }
 
 /** Direction 0 points right. Each clockwise step turns 45°. Phase is one gait cycle. */
-export function drawSurvivor(c: Canvas, direction: number, phase: number, walking: boolean): void {
+export function drawSurvivor(c: Canvas, direction: number, phase: number, walking: boolean, slot=-1): void {
+  const colors=jackets[slot]??hero
   const { left, view } = pose(direction)
   const a = phase * Math.PI * 2
   const swing = walking ? Math.sin(a) : 0
@@ -188,9 +196,9 @@ export function drawSurvivor(c: Canvas, direction: number, phase: number, walkin
   if (left) c.scale(-1, 1)
   leg(c, hero, view, first, swing * first, Math.max(0, lift * first), bob)
   leg(c, hero, view, -first, -swing * first, Math.max(0, -lift * first), bob)
-  arm(c, view, -near, near * swing, bob)
-  stamp(c, hero, -6, -23 + bob, coat[view + 2])
-  arm(c, view, near, -near * swing, bob)
+  arm(c, colors, view, -near, near * swing, bob)
+  stamp(c, colors, -6, -23 + bob, coat[view + 2])
+  arm(c, colors, view, near, -near * swing, bob)
   stamp(c, hero, Math.abs(view) === 2 ? -5 : -4, -32 + bob, hair[view + 2])
   c.restore()
 }
